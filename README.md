@@ -1,17 +1,23 @@
 # Automated Linux Hardening with Ansible
 
-Idempotent Ansible playbook to provision and harden fresh Ubuntu Server nodes from a dedicated control node. Built to eliminate repetitive manual setup and ensure every new VM in my homelab starts from a consistent, locked-down baseline.
+Idempotent Ansible playbook to provision and harden fresh Ubuntu Server nodes from a dedicated control node. Built to stop setting up homelab VMs by hand and ensure every new server starts from a consistent, locked-down baseline.
 
 ## Lab Architecture
 * **Control Node:** `homelab-ubuntu-main` (Ubuntu Server running Ansible)
-* **Managed Node:** `target-srv-01` (Fresh Ubuntu Server VM on a VirtualBox bridged network)
+* **Managed Node:** `target-srv-01` (Fresh Ubuntu Server VM in VirtualBox on a Bridged network)
 
 ## What It Automates
 * **Base Provisioning:** Updates the `apt` cache and installs essential sysadmin tools (`curl`, `git`, `htop`, `tmux`).
-* **SSH Hardening:** Disables direct root login (`PermitRootLogin no`) and password authentication (`PasswordAuthentication no`), enforcing key-based access only. Validates config syntax with `sshd -t` before restarting the service to prevent lockouts.
-* **Firewall (UFW):** Sets default policies to deny incoming and allow outgoing, explicitly opening SSH (`22/tcp`) before enabling the firewall.
+* **SSH Hardening:** Disables direct root login (`PermitRootLogin no`) and password authentication (`PasswordAuthentication no`), enforcing key-based access only. Validates syntax with `sshd -t` before restarting the service to prevent lockouts.
+* **Firewall (UFW):** Sets default policies to deny incoming and allow outgoing, explicitly allowing SSH (`22/tcp`) before enabling the firewall.
 * **Intrusion Prevention (Fail2ban):** Configures and enables a custom `sshd` jail (`maxretry = 5`, `bantime = 1h`).
 * **Automated Security Updates:** Ensures `unattended-upgrades` is enabled and running.
+
+## How I Built It
+1. Spun up two separate Ubuntu Server VMs in VirtualBox using a **Bridged** network so they act like independent hosts on my LAN.
+2. Configured **key-based SSH authentication** from `homelab-ubuntu-main` to `target-srv-01` instead of relying on passwords.
+3. Wrote `playbook.yml` using idempotent Ansible modules, adding handlers to validate SSH config (`sshd -t`) before restarting `sshd` and opening port `22/tcp` before enabling UFW to avoid lockouts.
+4. Verified idempotency by running the playbook a second time (`changed=0`) and checked live service states directly via Ansible ad-hoc commands.
 
 ## Repository Structure
 ```text
