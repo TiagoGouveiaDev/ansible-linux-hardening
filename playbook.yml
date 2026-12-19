@@ -1,0 +1,93 @@
+---
+- name: Automated Linux Hardening & Provisioning
+  hosts: servers
+  become: true
+
+  tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Install essential sysadmin and security packages
+      ansible.builtin.apt:
+        name:
+          - curl
+          - git
+          - htop
+          - tmux
+          - ufw
+          - fail2ban
+          - unattended-upgrades
+        state: present
+
+    - name: Harden SSH - Disable root login
+      ansible.builtin.lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^#?PermitRootLogin'
+        line: 'PermitRootLogin no'
+        validate: 'sshd -t -f %s'
+      notify: Restart SSH
+
+    - name: Harden SSH - Disable password authentication
+      ansible.builtin.lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^#?PasswordAuthentication'
+        line: 'PasswordAuthentication no'
+        validate: 'sshd -t -f %s'
+      notify: Restart SSH
+
+    - name: Configure UFW - Default deny incoming
+      community.general.ufw:
+        direction: incoming
+        default: deny
+
+    - name: Configure UFW - Default allow outgoing
+      community.general.ufw:
+        direction: outgoing
+        default: allow
+
+    - name: Configure UFW - Allow SSH (port 22)
+      community.general.ufw:
+        rule: allow
+        port: '22'
+        proto: tcp
+
+    - name: Enable UFW firewall
+      community.general.ufw:
+        state: enabled
+
+    - name: Configure Fail2ban jail for SSH
+      ansible.builtin.copy:
+        dest: /etc/fail2ban/jail.local
+        mode: '0644'
+        content: |
+          [sshd]
+          enabled = true
+          port = ssh
+          maxretry = 5
+          bantime = 1h
+      notify: Restart Fail2ban
+
+    - name: Ensure Fail2ban is enabled and running
+      ansible.builtin.service:
+        name: fail2ban
+        state: started
+        enabled: true
+
+    - name: Ensure unattended-upgrades is enabled and running
+      ansible.builtin.service:
+        name: unattended-upgrades
+        state: started
+        enabled: true
+
+  handlers:
+    - name: Restart SSH
+      ansible.builtin.service:
+        name: ssh
+        state: restarted
+
+    - name: Restart Fail2ban
+      ansible.builtin.service:
+        name: fail2ban
+        state: restarted
