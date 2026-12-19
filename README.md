@@ -1,34 +1,45 @@
 # Automated Linux Hardening with Ansible
 
-I built this playbook to stop setting up fresh Ubuntu servers by hand. It takes a clean Ubuntu Server node and handles the basic provisioning and security hardening automatically from a separate Ansible control node.
+Idempotent Ansible playbook to provision and harden fresh Ubuntu Server nodes from a dedicated control node. Built to eliminate repetitive manual setup and ensure every new VM in my homelab starts from a consistent, locked-down baseline.
 
-## Lab Setup
-- **Control node:** `homelab-ubuntu-main` (Ubuntu Server running Ansible)
-- **Target node:** `target-srv-01` (fresh Ubuntu Server VM on a VirtualBox bridged network)
+## Lab Architecture
+* **Control Node:** `homelab-ubuntu-main` (Ubuntu Server running Ansible)
+* **Managed Node:** `target-srv-01` (Fresh Ubuntu Server VM on a VirtualBox bridged network)
 
-## What it does
-- **Base packages:** updates the `apt` cache and installs a few essentials (`curl`, `git`, `htop`, `tmux`).
-- **SSH hardening:** turns off root login (`PermitRootLogin no`) and password authentication (`PasswordAuthentication no`), so only key-based SSH works. Checks the config with `sshd -t` before restarting the service so I don't accidentally lock myself out.
-- **Firewall (UFW):** blocks incoming traffic by default, allows outgoing, opens `22/tcp`, and enables the firewall.
-- **Fail2ban:** sets up an `sshd` jail (`maxretry = 5`, `bantime = 1h`) and makes sure the service is running.
-- **Unattended upgrades:** keeps security updates enabled and active.
+## What It Automates
+* **Base Provisioning:** Updates the `apt` cache and installs essential sysadmin tools (`curl`, `git`, `htop`, `tmux`).
+* **SSH Hardening:** Disables direct root login (`PermitRootLogin no`) and password authentication (`PasswordAuthentication no`), enforcing key-based access only. Validates config syntax with `sshd -t` before restarting the service to prevent lockouts.
+* **Firewall (UFW):** Sets default policies to deny incoming and allow outgoing, explicitly opening SSH (`22/tcp`) before enabling the firewall.
+* **Intrusion Prevention (Fail2ban):** Configures and enables a custom `sshd` jail (`maxretry = 5`, `bantime = 1h`).
+* **Automated Security Updates:** Ensures `unattended-upgrades` is enabled and running.
 
-## How to run it
+## Repository Structure
+```text
+.
+├── ansible.cfg          # Ansible defaults (inventory path, host key checking)
+├── inventory/
+│   └── hosts.ini        # Target server inventory
+├── assets/              # Execution and verification screenshots
+└── playbook.yml         # Main provisioning and hardening playbook
+```
+
+## Usage
 ```bash
-# Check SSH/Ansible connectivity
+# Test SSH & Ansible connectivity
 ansible all -m ping
 
-# Run the playbook (prompts for the target's sudo password)
+# Run the hardening playbook (prompts for the target's sudo password)
 ansible-playbook playbook.yml -K
+```
 
-## Proof of execution
+## Verification & Proof of Execution
 
-### Idempotency check
-Running the playbook a second time changes nothing (`ok=12`, `changed=0`, `failed=0`), confirming the server is already in the desired state.
+### 1. Idempotency Check (`changed=0`)
+Re-running the playbook against an already hardened node produces zero changes (`ok=12`, `changed=0`, `unreachable=0`, `failed=0`), confirming full idempotency.
 
 ![Ansible Idempotency Check](assets/idempotency-check.png)
 
-### Live verification
-Quick check on `target-srv-01` confirming UFW is active (only port 22 open), Fail2ban's `sshd` jail is running, and SSH hardening is applied.
+### 2. Live Hardening Verification
+Ad-hoc verification on `target-srv-01` confirming UFW is active (allowing only `22/tcp`), Fail2ban's `sshd` jail is running, and SSH hardening directives are applied.
 
 ![Hardening Verification](assets/hardening-verification.png)
