@@ -20,3 +20,15 @@ ansible all -m ping
 
 # Run the playbook (prompts for the target's sudo password)
 ansible-playbook playbook.yml -K
+
+## Proof of execution
+
+### Idempotency check
+Running the playbook a second time changes nothing (`ok=12`, `changed=0`, `failed=0`), confirming the server is already in the desired state.
+
+![Ansible Idempotency Check](assets/idempotency-check.png)
+
+### Live verification
+Quick check on `target-srv-01` confirming UFW is active (only port 22 open), Fail2ban's `sshd` jail is running, and SSH hardening is applied.
+
+![Hardening Verification](assets/hardening-verification.png)
